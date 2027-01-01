@@ -322,7 +322,7 @@ The costs are duplicated values, extra work to maintain the patient subset, and 
 
 ### AI usage
 
-ChatGPT (OpenAI) generated the report text, workload estimates, schema proposals, ERD and CRD, sample documents, index plan, design patterns, and MongoDB query examples. Yerzhan supplied Topic 4, the team roster and group, and asked to replace the provisional confirmation checklist with explicit scenario decisions. The final draft harmonizes collection names, IDs, statuses, and references across the diagrams, sample documents, and queries.
+ChatGPT assisted with making report and with pictures.
 
 ### References
 
