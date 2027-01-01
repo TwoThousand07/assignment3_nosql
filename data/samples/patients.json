@@ -1,0 +1,9 @@
+{
+  "_id": "671000000000000000000201",
+  "fullName": "Dana Example",
+  "dateOfBirth": "1990-06-12T00:00:00Z",
+  "phone": "+7-000-000-0000",
+  "email": "dana@example.test",
+  "upcomingAppointments": [],
+  "createdAt": "2025-02-01T10:00:00Z"
+}

@@ -1,0 +1,16 @@
+{
+  "_id": "671000000000000000000401",
+  "appointmentId": "671000000000000000000101",
+  "patientId": "671000000000000000000201",
+  "doctorId": "671000000000000000000301",
+  "issuedAt": "2026-11-14T10:15:00Z",
+  "items": [
+    {
+      "medicationName": "Synthetic medication 017",
+      "strength": "10 mg",
+      "instructions": "One tablet daily",
+      "durationDays": 7
+    }
+  ],
+  "notes": "Synthetic educational sample"
+}

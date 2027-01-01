@@ -1,0 +1,14 @@
+{
+  "_id": "671000000000000000000101",
+  "patientId": "671000000000000000000201",
+  "doctorId": "671000000000000000000301",
+  "doctor": {
+    "name": "Dr. Aigerim Sadykova",
+    "specialty": "Cardiology",
+    "departmentName": "Cardiology"
+  },
+  "scheduledAt": "2026-11-14T09:30:00Z",
+  "status": "completed",
+  "reason": "Routine consultation",
+  "createdAt": "2026-10-20T11:00:00Z"
+}
