@@ -286,7 +286,7 @@ The costs are duplicated values, extra work to maintain the patient subset, and 
 
 ### AI usage
 
-ChatGPT (OpenAI) was used to draft workload estimates, schema and pattern choices, query examples, diagrams, and report text. The students supplied Topic 4, the team members, and group. Yerzhan asked to replace the provisional confirmation checklist with explicit scenario decisions; this draft records those decisions. Each member must review and make substantive revisions to their own section before submission, document what they changed, and be able to explain the model and trade-offs during the individual defense.
+ChatGPT (OpenAI) generated the report text, workload estimates, schema proposals, ERD and CRD, sample documents, index plan, design patterns, and MongoDB query examples. Yerzhan supplied Topic 4, the team roster and group, and asked to replace the provisional confirmation checklist with explicit scenario decisions. The final draft harmonizes collection names, IDs, statuses, and references across the diagrams, sample documents, and queries.
 
 ### References
 
