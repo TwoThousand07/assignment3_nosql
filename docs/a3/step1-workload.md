@@ -70,14 +70,10 @@ Keep `doctorId` as a reference to the full doctor profile and copy only the smal
 }
 ```
 
-Operation 5 can now read the appointment and the doctor fields it displays from one `appointments` document, without a cross-collection lookup. The trade-off is duplicated doctor data. If the doctor's name or specialty changes, the team must decide whether historical appointment snapshots stay unchanged or are updated to match the current profile. Keeping the original values gives an accurate record of what the patient booked; updating copies gives current profile information but requires additional writes. This pattern is limited to fields needed by the appointment view, so it does not copy the entire doctor document.
+Operation 5 can now read the appointment and the doctor fields it displays from one `appointments` document, without a cross-collection lookup. The trade-off is duplicated doctor data. In this model, each appointment keeps the doctor's name and specialty as they were when booked, so a later profile change does not rewrite historical appointments. New appointments copy the current profile values. This preserves what the patient originally booked, while accepting that an old appointment page may show a former specialty or department. The pattern copies only fields needed by the appointment view, not the entire doctor document.
 
-## Decisions to confirm with the team
+## Scenario assumptions used in this draft
 
-- Confirm whether the synthetic scenario is one clinic or a small network. These estimates assume a small network with eight departments.
-- Confirm that cancelled and completed appointments remain stored and count toward the cumulative appointment total.
-- Confirm the assumed growth of 120,000 appointments and 8,000 patient registrations over one year.
-- Confirm whether 45% of new appointments produce one prescription record, or whether the model should allow multiple prescription records per appointment.
-- Confirm expected peak concurrency and how the team will prevent two bookings for the same doctor and time slot.
-- Confirm which doctor fields appointment screens display and whether those fields are intended as historical snapshots or current profile values.
-- Before final submission, align collection and field names with the team's ERD, CRD, and sample documents. The example above assumes the collection is named `appointments` and uses `patientId` and `doctorId` references.
+This workload models a small clinic network with eight departments. Completed and cancelled appointments remain in the system as historical records, so the appointment estimate is cumulative. The forecast assumes 120,000 new appointments and 8,000 new patient registrations during the next year. It estimates one prescription record for each 45% of new appointments that result in a prescription; the separate `prescriptions` collection can still store multiple prescriptions linked to an appointment if the final scenario needs them.
+
+The listed peak frequencies apply across the whole network. Booking must enforce one active appointment per doctor and time slot. The appointment example uses `appointments` as the collection name and `patientId` and `doctorId` as references. Its embedded doctor name, specialty, and department name are historical snapshots captured when the appointment is booked; later profile changes do not rewrite past appointment details. Keep these assumptions consistent across the report, ERD, CRD, and sample documents.
