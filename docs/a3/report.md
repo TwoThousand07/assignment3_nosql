@@ -79,44 +79,56 @@ The CRD uses five collections: `departments`, `doctors`, `patients`, `appointmen
 | departments | `_id` | ObjectId | Required; generated identifier. |
 | departments | `name` | String | Required; 3–80 characters; unique. |
 | departments | `description` | String | Optional; 0–500 characters. |
-| departments | `isActive` | Boolean | Required. |
-| departments | `createdAt` | Date | Required. |
+| departments | `isActive` | Boolean | Required; `true` or `false`. |
+| departments | `createdAt` | Date | Required; not in the future. |
 | doctors | `_id` | ObjectId | Required; generated identifier. |
 | doctors | `departmentId` | ObjectId | Required; references one department. |
 | doctors | `fullName` | String | Required; 2–120 characters. |
 | doctors | `specialty` | String | Required; 2–80 characters. |
 | doctors | `licenseCode` | String | Required; unique synthetic form `SYN-XX-0000`. |
-| doctors | `weeklySchedule` | Array | Required; 0–7 unique `dayOfWeek` values (`Monday`–`Sunday`); `startTime` and `endTime` are `HH:MM` strings, 08:00–20:00, with end after start. |
-| doctors | `isActive` | Boolean | Required. |
+| doctors | `weeklySchedule` | Array | Required; 0–7 objects, at most one per day. |
+| doctors | `weeklySchedule[].dayOfWeek` | String | Required; `Monday`–`Sunday`. |
+| doctors | `weeklySchedule[].startTime`, `endTime` | String | Required; `HH:MM` clinic local time, 08:00–20:00; end after start. |
+| doctors | `isActive` | Boolean | Required; `true` or `false`. |
 | patients | `_id` | ObjectId | Required; generated identifier. |
 | patients | `fullName` | String | Required; 2–120 characters. |
 | patients | `dateOfBirth` | Date | Required; a past date. |
-| patients | `phone`, `email` | String | Optional; valid contact format; synthetic values in samples. |
-| patients | `upcomingAppointments` | Array | Required; 0–5 Subset entries, each with `appointmentId` (ObjectId), `doctorName` and `specialty` (strings), `scheduledAt` (Date), and `status` equal to `booked`. |
-| patients | `createdAt` | Date | Required. |
+| patients | `phone` | String | Optional; 7–20 characters: `+`, digits and hyphens. |
+| patients | `email` | String | Optional; valid email format, at most 254 characters. |
+| patients | `upcomingAppointments` | Array | Required; 0–5 objects, sorted by `scheduledAt` ascending. |
+| patients | `upcomingAppointments[].appointmentId` | ObjectId | Required; references a booked appointment of this patient. |
+| patients | `upcomingAppointments[].doctorName`, `specialty` | String | Required; 2–120 and 2–80 characters; copied from `appointments.doctor`. |
+| patients | `upcomingAppointments[].scheduledAt` | Date | Required; same as the appointment; future when written. |
+| patients | `upcomingAppointments[].status` | String | Required; only `booked`. |
+| patients | `createdAt` | Date | Required; not in the future. |
 | appointments | `_id` | ObjectId | Required; generated identifier. |
 | appointments | `patientId`, `doctorId` | ObjectId | Required; each references one parent document. |
-| appointments | `doctor` | Object | Required historical snapshot: `name`, `specialty`, `departmentName` strings. |
+| appointments | `doctor` | Object | Required historical snapshot. |
+| appointments | `doctor.name`, `doctor.specialty`, `doctor.departmentName` | String | Required; 2–120, 2–80 and 3–80 characters. |
 | appointments | `scheduledAt` | Date | Required. |
 | appointments | `status` | String | Required; `booked`, `completed`, or `cancelled`; a new booking has a future date. |
 | appointments | `reason` | String | Optional; 0–250 characters. |
-| appointments | `createdAt` | Date | Required. |
+| appointments | `createdAt` | Date | Required; not in the future. |
 | prescriptions | `_id` | ObjectId | Required; generated identifier. |
 | prescriptions | `appointmentId` | ObjectId | Required; unique; one prescription document per appointment. |
-| prescriptions | `patientId`, `doctorId` | ObjectId | Required references for direct history and ownership queries. |
-| prescriptions | `issuedAt` | Date | Required. |
-| prescriptions | `items` | Array | Required; 1–5 subdocuments: `medicationName` (string, 1–100 chars), `strength` (string, 1–40 chars), `instructions` (string, 1–250 chars), and `durationDays` (integer, 1–90). |
+| prescriptions | `patientId`, `doctorId` | ObjectId | Required; must match the referenced appointment. |
+| prescriptions | `issuedAt` | Date | Required; not in the future. |
+| prescriptions | `items` | Array | Required; 1–5 objects. |
+| prescriptions | `items[].medicationName`, `strength`, `instructions` | String | Required; 1–100, 1–40 and 1–250 characters. |
+| prescriptions | `items[].durationDays` | Int32 | Required; 1–90. |
 | prescriptions | `notes` | String | Optional; 0–500 characters. |
 
 ### Planned indexes tied to operations
 
 | Collection/index | Supports |
 |---|---|
-| `departments: { name: 1 }`, unique | Department selection by name and duplicate prevention. |
+| `_id` (automatic, every collection) | Operations 4 and 5 (read by `_id`); updates by `_id` in Operation 6. |
+| `departments: { name: 1 }`, unique | Integrity: unique department names (not a ranked operation). |
+| `doctors: { licenseCode: 1 }`, unique | Integrity: unique license codes (not a ranked operation). |
 | `doctors: { departmentId: 1, specialty: 1, isActive: 1 }` | Operation 3, active doctors by department and specialty. |
-| `appointments: { doctorId: 1, scheduledAt: 1 }`, unique partial index where `status: "booked"` | Operation 1; prevents duplicate active bookings.
+| `appointments: { doctorId: 1, scheduledAt: 1 }`, unique partial index where `status: "booked"` | Operations 1 and 6; prevents two booked appointments with the same doctor and start time (fixed time slots assumed). |
 | `appointments: { doctorId: 1, status: 1, scheduledAt: 1 }` | Operation 2, a doctor's day schedule. |
-| `appointments: { patientId: 1, scheduledAt: -1 }` | Operation 8, a patient's full appointment history. |
+| `appointments: { patientId: 1, scheduledAt: -1 }` | Operation 8, full appointment history; also rebuilds the Operation 4 subset after changes. |
 | `prescriptions: { appointmentId: 1 }`, unique | Operation 7 and one prescription record per appointment. |
 | `prescriptions: { patientId: 1, issuedAt: -1 }` | Operation 8, patient prescription history. |
 
@@ -154,6 +166,11 @@ The full sample files are in `data/samples/`; the valid JSON examples below mirr
     },
     {
       "dayOfWeek": "Wednesday",
+      "startTime": "09:00",
+      "endTime": "17:00"
+    },
+    {
+      "dayOfWeek": "Saturday",
       "startTime": "09:00",
       "endTime": "17:00"
     }
@@ -236,15 +253,34 @@ This makes Operation 5 a single-document read. The cost is duplicated display da
 
 ### Subset: next appointments in patients
 
-**Before:** a patient screen queries and sorts the `appointments` collection for every view.
+**Before:** every patient screen view (Operation 4) filters and sorts the `appointments` collection.
 ```javascript
-{ "_id": ObjectId("671000000000000000000201"), "fullName": "Dana Example" }
+db.appointments.find(
+  { patientId: ObjectId("671000000000000000000201"), status: "booked", scheduledAt: { $gte: new Date() } },
+  { doctor: 1, scheduledAt: 1, status: 1 }
+).sort({ scheduledAt: 1 }).limit(5);
 ```
-**After:** keep only the next five booked appointments in the patient document, while retaining every appointment in its own collection.
+**After:** the patient document holds the next five booked appointments.
 ```javascript
 { "_id": ObjectId("671000000000000000000201"), "fullName": "Dana Example", "upcomingAppointments": [{"appointmentId":ObjectId("672000000000000000000101"),"doctorName":"Dr. Aigerim Sadykova","specialty":"Cardiology","scheduledAt":ISODate("2027-04-14T09:30:00Z"),"status":"booked"}] }
 ```
-This makes Operation 4 a read of one patient document. The array is capped at five, so it cannot grow without limit. The cost is duplicated appointment summary data and an extra update when booking, rescheduling, or cancelling. The source of truth remains `appointments`; the patient subset must be updated in the same application workflow (or repaired from the source collection if a write fails).
+```javascript
+db.patients.findOne(
+  { _id: ObjectId("671000000000000000000201") },
+  { upcomingAppointments: 1 }
+);
+```
+Operation 4 now reads one patient document by `_id`. The application hides entries whose `scheduledAt` has passed, and the array never exceeds five.
+
+**Update cost:** appointment summaries are stored twice. After booking, rescheduling, cancelling or completing an appointment, the application also rebuilds the subset (one extra read and one extra write), so a sixth appointment can fill a freed place:
+```javascript
+const patientId = ObjectId("671000000000000000000201");
+const next = db.appointments.find({ patientId, status: "booked", scheduledAt: { $gte: new Date() } })
+  .sort({ scheduledAt: 1 }).limit(5).toArray()
+  .map(a => ({ appointmentId: a._id, doctorName: a.doctor.name, specialty: a.doctor.specialty, scheduledAt: a.scheduledAt, status: a.status }));
+db.patients.updateOne({ _id: patientId }, { $set: { upcomingAppointments: next } });
+```
+`appointments` remains the source of truth. If the second write fails, the subset is stale until it is rebuilt.
 
 <!-- pagebreak -->
 

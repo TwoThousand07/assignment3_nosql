@@ -6,7 +6,8 @@
   "licenseCode": "SYN-CA-0042",
   "weeklySchedule": [
     {"dayOfWeek": "Monday", "startTime": "09:00", "endTime": "17:00"},
-    {"dayOfWeek": "Wednesday", "startTime": "09:00", "endTime": "17:00"}
+    {"dayOfWeek": "Wednesday", "startTime": "09:00", "endTime": "17:00"},
+    {"dayOfWeek": "Saturday", "startTime": "09:00", "endTime": "17:00"}
   ],
   "isActive": true
 }
