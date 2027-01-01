@@ -2,45 +2,45 @@
 
 ## Application overview
 
-The clinic appointment system helps patients find doctors and book, reschedule, or cancel appointments. Doctors use it to review their upcoming schedules and the relevant patient and appointment information. Clinic staff maintain departments, doctor profiles, and appointment availability, while authorized staff record prescriptions after consultations. The system prioritizes reliable appointment booking and quick access to current schedules and appointment details.
+The clinic appointment system lets patients find doctors and book, reschedule, or cancel appointments. Doctors use the system to review their upcoming schedules and the patient and appointment information needed for each visit. Clinic staff maintain departments, doctor profiles, and appointment availability, while authorized staff record prescriptions after consultations. The system's main priorities are preventing lost or conflicting bookings and making current schedules and appointment details quick to access.
 
 ## Workload assumptions and estimated data size
 
-These are planning estimates for a synthetic, medium-sized outpatient clinic network. They are not real clinic statistics. “Today” means the estimated starting dataset for the project; the one-year estimate includes the projected records created during the next 12 months. Appointment and prescription counts are cumulative records, including completed and cancelled appointments where retained for history. Department and doctor counts assume modest organizational growth; patient counts assume new registrations.
+The figures below describe a **synthetic, medium-sized outpatient clinic network** and are planning assumptions, not real clinic statistics. “Today” is the starting dataset for the project; “after one year” includes records expected to be added during the next 12 months. Appointment and prescription counts are cumulative: completed and cancelled appointments remain available as history. The estimate assumes that profiles are retained rather than deleted when a patient or doctor becomes inactive.
 
-| Entity | Documents today | Documents after one year | Estimate rationale |
-|---|---:|---:|---|
-| Departments | 8 | 8 | Assume eight stable departments, such as family medicine, cardiology, and pediatrics; no new department is planned. |
-| Doctors | 60 | 66 | Assume an average of 7–8 doctors per department today and six hires over the year. |
-| Patients | 20,000 | 28,000 | Assume about 8,000 new patient registrations over the year, with existing patient profiles retained. |
-| Appointments | 40,000 | 160,000 | Assume 40,000 historical/current appointment records and about 120,000 new bookings per year (roughly 330 per day across the network). |
-| Prescriptions | 18,000 | 72,000 | Assume 18,000 existing prescription records and about 54,000 new prescriptions per year (roughly 45% of projected appointments result in a prescription). |
+| Entity | Documents today | Documents after one year | Approx. size per document | Estimate rationale |
+|---|---:|---:|---:|---|
+| Departments | 8 | 8 | 1 KB | Assume eight established departments, such as family medicine, cardiology, and pediatrics. No department is added during the year. |
+| Doctors | 60 | 66 | 2 KB | Assume 7–8 doctors per department today and six hires during the year. A document contains a concise profile, specialty, department reference, and contact or availability metadata. |
+| Patients | 20,000 | 28,000 | 1.5 KB | Assume about 8,000 new registrations in a year. A document contains core demographic and contact fields, not the patient's full history. |
+| Appointments | 40,000 | 160,000 | 1.2 KB | Assume 40,000 existing records and 120,000 new bookings in a year, about 330 per day across the network. Each record stores patient and doctor references, time, status, and limited appointment details. |
+| Prescriptions | 18,000 | 72,000 | 1.5 KB | Assume 18,000 existing records and about 54,000 new prescription records in a year. This is 45% of the 120,000 projected new appointments, assuming one prescription record for each appointment that results in a prescription. |
 
-Estimated BSON size per document (excluding indexes and storage-engine overhead): departments 1–2 KB; doctors 1–3 KB; patients 1–3 KB; appointments 1–2 KB; prescriptions 1–2 KB. These sizes assume concise profile fields, references to other collections, and no embedded full appointment or prescription history. Actual sizes depend on field choices and encoded values.
+Document-size estimates are approximate BSON sizes before indexes and storage-engine overhead. They assume short strings, dates, identifiers, and a small number of scalar fields. Patient histories, appointment arrays, and prescription arrays are not included in the parent documents; those records are stored separately. Actual BSON sizes should be recalculated once the team finalizes its fields and sample documents.
 
 ## Ranked application operations
 
-Frequencies are workload assumptions for the whole clinic network. Peak rates are used where traffic is bursty; “per day” means an approximate daily average. Rank reflects business and operational importance, not frequency alone.
+Frequencies are estimates for the whole clinic network. Peak rates are used for interactive actions that may cluster around working hours; daily counts are approximate totals. The ranking reflects business impact and the cost of failure, so it is not simply sorted by frequency. For reads, response-time and freshness targets are listed; for writes, durability and conflict prevention are emphasized.
 
 | Rank | Operation | Type | Estimated frequency | Requirement |
 |---:|---|---|---|---|
-| 1 | Book an available appointment slot | Write | 1–2/s at peak | The booking must not be lost; prevent two patients from successfully booking the same doctor and time slot. |
-| 2 | Check a doctor's schedule for a selected day | Read | 8–15/s at peak | Fast response, ideally under 100 ms; availability must be fresh enough to avoid offering a slot that has just been booked. |
-| 3 | Find doctors by department and available time | Read | 3–8/s at peak | Fast response, ideally under 200 ms; availability should be current. |
-| 4 | View a patient's upcoming appointments | Read | 4–10/s at peak | Fast response, ideally under 150 ms; recently booked or cancelled appointments should be reflected promptly. |
-| 5 | View appointment details, including doctor and department information | Read | 8–15/s at peak | Fast response, ideally under 100 ms; appointment and doctor details should be consistent with the appointment record. |
-| 6 | Reschedule or cancel an appointment | Write | 1–3/s at peak | The change must be durable and reflected promptly in the doctor's schedule and the patient's view. |
-| 7 | Record a prescription after a consultation | Write | 100–200/day | Durable write; retain the prescription with the correct patient and appointment references. |
-| 8 | View a patient's appointment and prescription history | Read | 100–300/day | Complete history is required; response under 1 second is acceptable for this less frequent operation. |
+| 1 | Book an available appointment slot | Write | 1–2/s at peak | The booking must not be lost. The system must prevent two patients from successfully booking the same doctor and time slot. |
+| 2 | Check a doctor's schedule for a selected day | Read | 8–15/s at peak | Return in under 100 ms when possible. Availability must be fresh enough that a recently booked slot is not shown as free. |
+| 3 | Find doctors by department and available time | Read | 3–8/s at peak | Return in under 200 ms when possible. Results must reflect current doctor and slot availability. |
+| 4 | View a patient's upcoming appointments | Read | 4–10/s at peak | Return in under 150 ms when possible. Recent bookings, reschedules, and cancellations should appear promptly. |
+| 5 | View appointment details, including the doctor and department | Read | 8–15/s at peak | Return in under 100 ms when possible. The displayed doctor details must match the snapshot associated with that appointment. |
+| 6 | Reschedule or cancel an appointment | Write | 1–3/s at peak | The change must be durable and reflected promptly in both the patient's view and the doctor's schedule. |
+| 7 | Record a prescription after a consultation | Write | 100–200/day | The prescription must be durably stored with the correct patient and appointment references. |
+| 8 | View a patient's appointment and prescription history | Read | 100–300/day | Return the complete history; a response under 1 second is acceptable because this operation is less frequent. |
 
 ## Step 4 pattern: Extended Reference for appointment reads
 
-### Before
+### Before the pattern
 
-An appointment stores references to its patient and doctor. To display an appointment with the doctor's name and specialty, the application needs a second read or a `$lookup` into `doctors`.
+An appointment stores references to the patient and doctor. To show the appointment with the doctor's name and specialty, the application needs a second read from `doctors` or a `$lookup`. This adds work to Operation 5, which is one of the frequent interactive reads.
 
 ```javascript
-// appointments document before the change
+// MongoDB shell-style example: appointments document before the change
 {
   _id: ObjectId("66a100000000000000000101"),
   patientId: ObjectId("66a100000000000000000201"),
@@ -50,12 +50,12 @@ An appointment stores references to its patient and doctor. To display an appoin
 }
 ```
 
-### After
+### After the pattern
 
-Keep the doctor reference and add a small copy of the doctor fields needed on appointment screens. This is the Extended Reference pattern: the full doctor profile remains in `doctors`, while the appointment holds only the display fields commonly read with it.
+Keep `doctorId` as a reference to the full doctor profile and copy only the small set of doctor fields that appointment screens commonly display. This is the **Extended Reference** pattern: the full doctor record remains in `doctors`, and the appointment document carries a limited doctor snapshot for its common read path.
 
 ```javascript
-// appointments document after the change
+// MongoDB shell-style example: appointments document after the change
 {
   _id: ObjectId("66a100000000000000000101"),
   patientId: ObjectId("66a100000000000000000201"),
@@ -70,13 +70,14 @@ Keep the doctor reference and add a small copy of the doctor fields needed on ap
 }
 ```
 
-This improves Operation 5 (view appointment details) by allowing the screen to read the appointment and its commonly displayed doctor details from one document, without a cross-collection lookup. The trade-off is duplicated doctor data: if a display field changes, future appointment documents must use the new value and existing copies need an explicit update policy. For historical appointments, preserving the doctor name and specialty as they were at booking can be useful; the team should decide whether these fields are a historical snapshot or are kept synchronized with the current doctor profile.
+Operation 5 can now read the appointment and the doctor fields it displays from one `appointments` document, without a cross-collection lookup. The trade-off is duplicated doctor data. If the doctor's name or specialty changes, the team must decide whether historical appointment snapshots stay unchanged or are updated to match the current profile. Keeping the original values gives an accurate record of what the patient booked; updating copies gives current profile information but requires additional writes. This pattern is limited to fields needed by the appointment view, so it does not copy the entire doctor document.
 
 ## Decisions to confirm with the team
 
-- Confirm whether the synthetic clinic network should represent one clinic or several clinics; the estimates above assume a small network.
-- Confirm whether cancelled appointments remain as records and are included in the appointment estimate.
-- Confirm whether the annual volume of 120,000 appointments and the 45% prescription rate are appropriate for the chosen scenario.
-- Confirm the expected peak concurrency and booking rate, especially for the same doctor and time slot.
-- Confirm the appointment screens that should use the embedded doctor snapshot and whether its values represent historical details or current profile data.
-- Align collection names, field names, and references with the team's ERD, CRD, and sample documents before final submission.
+- Confirm whether the synthetic scenario is one clinic or a small network. These estimates assume a small network with eight departments.
+- Confirm that cancelled and completed appointments remain stored and count toward the cumulative appointment total.
+- Confirm the assumed growth of 120,000 appointments and 8,000 patient registrations over one year.
+- Confirm whether 45% of new appointments produce one prescription record, or whether the model should allow multiple prescription records per appointment.
+- Confirm expected peak concurrency and how the team will prevent two bookings for the same doctor and time slot.
+- Confirm which doctor fields appointment screens display and whether those fields are intended as historical snapshots or current profile values.
+- Before final submission, align collection and field names with the team's ERD, CRD, and sample documents. The example above assumes the collection is named `appointments` and uses `patientId` and `doctorId` references.
